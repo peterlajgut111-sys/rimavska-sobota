@@ -230,7 +230,7 @@ export class World {
     if (m2) this.static.add(m2);
     if (CHRISTMAS) this.christmasTree();
     this.slides();
-    if (!this.ortho.ok) this.squarePaving();   // a real aerial photo, when it loads, is better
+    this.squarePaving();   // sharper than an aerial photo, so it stays even when one loads
   }
   squarePaving() {
     // same 10 m grid and triangle split as the chunk ground, so the two surfaces stay parallel
@@ -633,7 +633,7 @@ export class World {
     for (const s of data.roads) {
       const r = s.r, t = r.type, foot = ['footway', 'path', 'steps', 'cycleway'].includes(t);
       const onSquare = squareRoad(s);
-      const painted = onSquare && !this.ortho.ok;    // then the setts are part of the paving texture
+      const painted = onSquare;    // its setts are part of the paving texture
       const col = onSquare && !snow ? COL.setts : foot ? COL.foot : t === 'pedestrian' ? COL.ped : t === 'track' ? COL.track : t === 'service' ? COL.service : COL.road;
       const lift = foot ? .09 : t === 'service' ? .11 : /primary|secondary|trunk/.test(t) ? .17 : .14;
       const town = Math.hypot(s.a[0], s.a[1]) < 1300;
