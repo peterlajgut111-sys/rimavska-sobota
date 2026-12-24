@@ -5,6 +5,7 @@ import { BOUNDS } from './data.js';
 import { photoSites, houseExtras } from './house.js';
 import { hangPhotos } from './photos.js';
 import { churchOf, churchSolids, churchPhotos } from './church3d.js';
+import { SQUARE, PAVING, SPRUCES, BROADLEAVES, inSquare, nearSquare, bandLines, houseSide, rowAlong, squareLamps } from './square.js';
 
 const C = h => new THREE.Color(h);
 const rnd = seed => { let s = (seed % 2147483646 + 2147483646) % 2147483646 + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
@@ -13,6 +14,8 @@ export const WINTER = month >= 10 || month <= 2;
 const CHRISTMAS = month === 11 || (month === 0 && new Date().getDate() < 7);
 
 /* ---------- geometry accumulator ---------- */
+const squareRoad = s => s.r.type === 'residential' && nearSquare(s.a[0], s.a[1]) && nearSquare(s.b[0], s.b[1]);
+
 class Geo {
   constructor(uv = false) { this.p = []; this.c = []; this.u = uv ? [] : null; }
   tri(a, b, c, col, ua, ub, uc) {
@@ -49,6 +52,10 @@ class Geo {
       const a = rot + i / n * Math.PI * 2, b = rot + (i + 1) / n * Math.PI * 2;
       this.tri([x + Math.cos(a) * r, y, z + Math.sin(a) * r], [x, y + h, z], [x + Math.cos(b) * r, y, z + Math.sin(b) * r], col);
     }
+  }
+  ball(x, y, z, r, col) {
+    const v = new THREE.IcosahedronGeometry(r, 1).attributes.position;
+    for (let i = 0; i < v.count; i += 3) this.tri(...[0, 1, 2].map(k => [x + v.getX(i + k), y + v.getY(i + k), z + v.getZ(i + k)]), col);
   }
   mesh(mat) {
     if (!this.p.length) return null;
@@ -192,7 +199,7 @@ export class World {
     if (v === this.snow) return;
     this.snow = v;
     for (const k of [...this.live.keys()]) this.drop(k);
-    this.static.traverse(o => o.geometry && o.geometry.dispose());
+    this.dispose(this.static);
     this.static.clear(); this.buildStatic();
   }
 
@@ -223,6 +230,67 @@ export class World {
     if (m2) this.static.add(m2);
     if (CHRISTMAS) this.christmasTree();
     this.slides();
+    if (!this.ortho.ok) this.squarePaving();   // a real aerial photo, when it loads, is better
+  }
+  squarePaving() {
+    // same 10 m grid and triangle split as the chunk ground, so the two surfaces stay parallel
+    const step = CHUNK / 20, xs = SQUARE.map(p => p[0]), zs = SQUARE.map(p => p[1]);
+    const pad = 5;
+    const x0 = Math.floor((Math.min(...xs) - pad) / step) * step, x1 = Math.ceil((Math.max(...xs) + pad) / step) * step;
+    const z0 = Math.floor((Math.min(...zs) - pad) / step) * step, z1 = Math.ceil((Math.max(...zs) + pad) / step) * step;
+    const L = Math.max(x1 - x0, z1 - z0), S = 2048, k = S / L;
+    const cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const g = cv.getContext('2d');
+    const P = ([x, z]) => [(x - x0) * k, (z - z0) * k];
+    const path = p => { g.beginPath(); p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...P(q))); g.closePath(); };
+    const r = rnd(1848);
+    const setts = base => {            // a tile of individual stones
+      const t = document.createElement('canvas'); t.width = t.height = 128;
+      const c = t.getContext('2d');
+      c.fillStyle = base; c.fillRect(0, 0, 128, 128);
+      for (let y = 0; y < 128; y += 4) for (let x = (y % 8 ? 2 : 0); x < 128; x += 4) {
+        c.fillStyle = r() < .5 ? `rgba(0,0,0,${.04 + r() * .18})` : `rgba(255,255,255,${r() * .14})`;
+        c.fillRect(x, y, 3, 3);
+      }
+      return g.createPattern(t, 'repeat');
+    };
+    g.save(); path(SQUARE); g.clip();
+    g.fillStyle = setts(PAVING.base); g.fillRect(0, 0, S, S);
+    g.strokeStyle = setts(PAVING.light); g.lineWidth = PAVING.band * k * 1.5;
+    for (const [a, b] of bandLines()) { g.beginPath(); g.moveTo(...P(a)); g.lineTo(...P(b)); g.stroke(); }
+    for (const a of this.town.areas) {      // lawns and car parks lie on top of the paving
+      const lawn = a.kind === 'grass' || a.kind === 'village_green';
+      if (!lawn && a.kind !== 'parking') continue;
+      path(a.p);
+      g.fillStyle = lawn ? (WINTER ? '#737a48' : '#6f9a41') : 'rgba(30,30,34,.3)'; g.fill();
+      g.strokeStyle = lawn ? '#c4beb2' : '#a9a499'; g.lineWidth = .3 * k; g.stroke();
+    }
+    g.restore();
+    g.strokeStyle = setts('#63615c'); g.lineCap = 'round';   // the darker cobbled roads round the edge
+    for (const road of this.town.roads) for (let i = 1; i < road.p.length; i++) {
+      const s = { r: road, a: road.p[i - 1], b: road.p[i] };
+      if (!squareRoad(s)) continue;
+      g.lineWidth = road.w * k; g.beginPath(); g.moveTo(...P(s.a)); g.lineTo(...P(s.b)); g.stroke();
+    }
+    if (this.snow) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(233,238,244,.8)'; g.fillRect(0, 0, S, S); }
+
+    const nx = Math.round((x1 - x0) / step), nz = Math.round((z1 - z0) / step), pos = [], uv = [], idx = [];
+    for (let b = 0; b <= nz; b++) for (let a = 0; a <= nx; a++) {
+      const x = x0 + a * step, z = z0 + b * step;
+      pos.push(x, this.town.terrain.surface(x, z) + .03, z); uv.push((x - x0) / L, 1 - (z - z0) / L);
+    }
+    for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) {
+      const p = b * (nx + 1) + a;
+      idx.push(p, p + nx + 1, p + 1, p + 1, p + nx + 1, p + nx + 2);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, alphaTest: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    mesh.userData.own = true;
+    this.static.add(mesh);
   }
 
   church(b, walls, roofs) {
@@ -407,7 +475,7 @@ export class World {
       residential: WINTER ? '#7d775c' : '#7c8656', industrial: '#8d8a85', commercial: '#97928a', retail: '#97928a',
       farmland: WINTER ? '#7a6248' : '#a89a58', meadow: WINTER ? '#7f7a4c' : '#85a04c', grass: WINTER ? '#737a48' : '#6f9a41',
       park: WINTER ? '#6d7744' : '#5f9140', forest: WINTER ? '#584a37' : '#3f5f2e', scrub: '#62683c', cemetery: '#6a7452',
-      parking: '#63656a', pitch: '#4f8a4a', paved: '#85827e', sports_centre: '#8b9168', allotments: '#7d7a4a'
+      village_green: WINTER ? '#737a48' : '#6f9a41', parking: '#63656a', pitch: '#4f8a4a', paved: '#85827e', sports_centre: '#8b9168', allotments: '#7d7a4a'
     };
     for (const a of [...data.areas].sort((p, q) => (p.kind === 'residential' ? 0 : 1) - (q.kind === 'residential' ? 0 : 1))) {
       if (!FILL[a.kind]) continue;
@@ -560,22 +628,28 @@ export class World {
     const snow = this.snow;
     const COL = {
       road: C(snow ? '#8a8e94' : '#44464b'), service: C(snow ? '#a9adb3' : '#5b5c60'), foot: C(snow ? '#cfd4da' : '#9d968a'),
-      walk: C(snow ? '#d5d9de' : '#8f8c86'), ped: C(snow ? '#c9ccd1' : '#b3a795'), track: C(snow ? '#b9bcc0' : '#8a7556'), line: C('#e9e9e2')
+      walk: C(snow ? '#d5d9de' : '#8f8c86'), ped: C(snow ? '#c9ccd1' : '#b3a795'), track: C(snow ? '#b9bcc0' : '#8a7556'), line: C('#e9e9e2'), setts: C('#66645f'), yellow: C('#d8b328')
     };
     for (const s of data.roads) {
       const r = s.r, t = r.type, foot = ['footway', 'path', 'steps', 'cycleway'].includes(t);
-      const col = foot ? COL.foot : t === 'pedestrian' ? COL.ped : t === 'track' ? COL.track : t === 'service' ? COL.service : COL.road;
+      const onSquare = squareRoad(s);
+      const painted = onSquare && !this.ortho.ok;    // then the setts are part of the paving texture
+      const col = onSquare && !snow ? COL.setts : foot ? COL.foot : t === 'pedestrian' ? COL.ped : t === 'track' ? COL.track : t === 'service' ? COL.service : COL.road;
       const lift = foot ? .09 : t === 'service' ? .11 : /primary|secondary|trunk/.test(t) ? .17 : .14;
       const town = Math.hypot(s.a[0], s.a[1]) < 1300;
-      if (town && /^(primary|secondary|tertiary|residential)$/.test(t) && !r.bridge) {
+      if (town && !onSquare && /^(primary|secondary|tertiary|residential)$/.test(t) && !r.bridge) {
         const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], l = Math.hypot(dx, dz) || 1, off = r.w / 2 + .9;
         for (const side of [-1, 1]) {
           const ox = -dz / l * off * side, oz = dx / l * off * side;
           ribbon([s.a[0] + ox, s.a[1] + oz], [s.b[0] + ox, s.b[1] + oz], 1.8, COL.walk, .08);
         }
       }
-      ribbon(s.a, s.b, r.w, col, lift, s.ha, s.hb);
-      if (!foot) joint(s.a[0], s.a[1], r.w / 2, col, s.ha === undefined ? undefined : s.ha + lift - .005);
+      if (!painted) ribbon(s.a, s.b, r.w, col, lift, s.ha, s.hb);
+      if (!foot && !painted) joint(s.a[0], s.a[1], r.w / 2, col, s.ha === undefined ? undefined : s.ha + lift - .005);
+      if (onSquare && !snow) {
+        const [ox, oz] = houseSide(s.a, s.b), o = r.w / 2 - .3;
+        ribbon([s.a[0] + ox * o, s.a[1] + oz * o], [s.b[0] + ox * o, s.b[1] + oz * o], .14, COL.yellow, lift + .03);
+      }
       if (/primary|secondary|tertiary|trunk/.test(t) && !snow) {
         const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], l = Math.hypot(dx, dz);
         for (let d = 1; d + 3 < l; d += 8)
@@ -653,6 +727,29 @@ export class World {
         }
       });
     }
+    const mine = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
+    for (const s of data.roads) {      // white stone bollards along the house side of the square
+      if (!squareRoad(s)) continue;
+      const [ox, oz] = houseSide(s.a, s.b), l = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
+      for (let d = 1.6; d < l; d += 3.2) {
+        const x = s.a[0] + (s.b[0] - s.a[0]) * d / l + ox * (s.r.w / 2 + .35), z = s.a[1] + (s.b[1] - s.a[1]) * d / l + oz * (s.r.w / 2 + .35);
+        if (this.town.nearestRoad(x, z, true, 3) || this.town.collide(x, z, .4)[2]) continue;
+        const y = T.surface(x, z);
+        solid.box(x, y, z, .46, .3, .46, C('#dcd8ce'), 0);
+        solid.pyramid(x, y + .3, z, .32, .34, 8, C('#e9e6dd'));
+      }
+    }
+    for (const [x, z] of squareLamps()) {      // the square's black candelabra lamps
+      if (!mine(x, z) || data.areas.some(a => a.kind === 'parking' && inPoly(x, z, a.p))) continue;
+      const y = T.surface(x, z), iron = C('#141517');
+      solid.pyramid(x, y, z, .3, .9, 6, iron);
+      solid.box(x, y, z, .14, 4.5, .14, iron);
+      solid.box(x, y + 3.75, z, 1.3, .07, .07, iron); solid.box(x, y + 3.75, z, .07, .07, 1.3, iron);
+      for (const [dx, dz, h] of [[-.65, 0, 3.82], [.65, 0, 3.82], [0, -.65, 3.82], [0, .65, 3.82], [0, 0, 4.5]]) {
+        lamps.box(x + dx, y + h, z + dz, .28, .36, .28, C('#ffffff'));
+        solid.pyramid(x + dx, y + h + .36, z + dz, .25, .2, 4, iron);
+      }
+    }
     for (const p of data.pois) {
       const t = p.t, x = p.x, z = p.z;
       if (p.building) continue;
@@ -661,6 +758,13 @@ export class World {
         solid.box(x, y, z, 1.7, .5, 1.7, C('#8e897f')); solid.box(x, y + .5, z, 1, 1.6, 1, C('#b8b1a3'));
         const bronze = C('#4c5a4a');
         solid.box(x, y + 2.1, z, .55, 1.1, .35, bronze); solid.box(x, y + 3.2, z, .34, .36, .34, bronze);
+      } else if (t.amenity === 'fountain' && inSquare(x, z)) {
+        const stone = C('#9b978d'), dark = C('#77736a');
+        for (const [dx, dz, w, d] of [[0, -1.65, 3.6, .35], [0, 1.65, 3.6, .35], [-1.65, 0, .35, 2.95], [1.65, 0, .35, 2.95]]) solid.box(x + dx, y, z + dz, w, .5, d, stone);
+        solid.box(x, y, z, 2.95, .3, 2.95, C('#4f6c74'));
+        solid.box(x, y, z, 1.1, .75, 1.1, dark); solid.box(x, y + .75, z, .7, .5, .7, stone); solid.box(x, y + 1.25, z, .95, .14, .95, dark);
+        solid.box(x, y + 1.39, z, .34, .28, .34, stone);
+        solid.ball(x, y + 2.0, z, .42, dark);
       } else if (t.highway === 'bus_stop') {
         solid.box(x - 1.3, y, z, .1, 2.4, .1, C('#40464d')); solid.box(x + 1.3, y, z, .1, 2.4, .1, C('#40464d'));
         solid.box(x, y + 2.4, z, 3, .14, 1.4, C('#2f5d8a')); solid.box(x, y + .5, z - .5, 2.2, .1, .4, C('#8a5a33'));
@@ -671,7 +775,7 @@ export class World {
   }
 
   vegetation(data, group, x0, z0) {
-    const lists = [[], []];
+    const lists = [[], [], []];
     const r = rnd((x0 * 31 + z0 * 17) | 0);
     for (const [x, z, k] of data.trees) lists[k].push([x, z, .8 + r() * .5]);
     for (const a of data.areas) {
@@ -683,10 +787,18 @@ export class World {
         if (inPoly(x, z, a.p) && !this.town.nearestRoad(x, z, false, 4)) lists[r() < (a.kind === 'cemetery' ? .5 : .12) ? 1 : 0].push([x, z, (a.kind === 'scrub' ? .4 : .8) + r() * .5]);
       }
     }
+    const mine = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
+    const stones = data.pois.filter(p => p.t.historic || p.t.amenity === 'fountain');
+    for (const a of data.areas) {      // rows of pollarded trees on the square's lawns
+      if ((a.kind !== 'grass' && a.kind !== 'village_green') || !inSquare(...centroid(a.p))) continue;
+      for (const [x, z] of rowAlong(a.p, 5.5)) if (mine(x, z) && !stones.some(p => Math.hypot(p.x - x, p.z - z) < 3)) lists[2].push([x, z, 1.1 + r() * .16]);
+    }
+    for (const [x, z] of SPRUCES) if (mine(x, z)) lists[1].push([x, z, 2]);
+    for (const [x, z] of BROADLEAVES) if (mine(x, z)) lists[0].push([x, z, 1.8]);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     lists.forEach((list, k) => {
       if (!list.length) return;
-      const geo = this.treeGeo[k ? 'fir' : WINTER ? 'bare' : 'leaf'];
+      const geo = this.treeGeo[k === 2 ? 'pollard' : k ? 'fir' : WINTER ? 'bare' : 'leaf'];
       const im = new THREE.InstancedMesh(geo, this.mats.solid, list.length);
       list.forEach(([x, z, s], i) => {
         q.setFromAxisAngle(up, i * 2.4);
@@ -762,9 +874,9 @@ function samplePhoto(img, b, x0, z0) {
 function makeTreeGeos() {
   const trunk = C('#5b4634');
   const bare = new Geo();
-  const limb = (ax, ay, az, bx, by, bz, w, col) => {
+  const limb = (ax, ay, az, bx, by, bz, w, col, g = bare) => {
     for (const [ox, oz, px, pz] of [[1, 0, 0, 1], [0, 1, -1, 0], [-1, 0, 0, -1], [0, -1, 1, 0]])
-      bare.quad([ax + ox * w, ay, az + oz * w], [ax + px * w, ay, az + pz * w], [bx + px * w * .3, by, bz + pz * w * .3], [bx + ox * w * .3, by, bz + oz * w * .3], col);
+      g.quad([ax + ox * w, ay, az + oz * w], [ax + px * w, ay, az + pz * w], [bx + px * w * .3, by, bz + pz * w * .3], [bx + ox * w * .3, by, bz + oz * w * .3], col);
   };
   limb(0, 0, 0, 0, 4.6, 0, .24, trunk);
   const r = rnd(7);
@@ -776,16 +888,32 @@ function makeTreeGeos() {
   const leaf = new Geo();
   leaf.box(0, 0, 0, .35, 2.6, .35, trunk);
   const crown = new THREE.IcosahedronGeometry(1, 0).attributes.position;
-  const blob = (x, y, z, s, col) => {
+  const blob = (x, y, z, s, col, g = leaf, flat = 1) => {
     for (let i = 0; i < crown.count; i += 3) {
-      const P = k => [x + crown.getX(i + k) * s, y + crown.getY(i + k) * s, z + crown.getZ(i + k) * s];
-      leaf.tri(P(0), P(1), P(2), col);
+      const P = k => [x + crown.getX(i + k) * s, y + crown.getY(i + k) * s * flat, z + crown.getZ(i + k) * s];
+      g.tri(P(0), P(1), P(2), col);
     }
   };
+  // clipped, umbrella-shaped trees as on the square
+  const pollard = new Geo();
+  pollard.box(0, 0, 0, .28, 2.2, .28, trunk);
+  if (WINTER) {
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4, rad = .5 + r() * 1, ex = Math.cos(a) * rad, ez = Math.sin(a) * rad, ey = 2.8 + r() * .7;
+      limb(0, 2.1, 0, ex, ey, ez, .055, trunk, pollard);
+      for (let j = 0; j < 11; j++) {   // twigs end on a flattened dome
+        const b = a + (r() - .5) * 2.4, up = r(), out = 2.3 * Math.sqrt(1 - up * up * .85);
+        limb(ex, ey, ez, Math.cos(b) * out, 2.7 + up * 1.6, Math.sin(b) * out, .022, j % 3 ? trunk : C('#6e5a48'), pollard);
+      }
+    }
+  } else {
+    blob(0, 3.4, 0, 2.6, C('#4f8230'), pollard, .6);
+    blob(1, 3.1, .6, 1.7, C('#5d9238'), pollard, .6); blob(-1.1, 3.2, -.5, 1.6, C('#447229'), pollard, .6);
+  }
   blob(0, 4, 0, 2.1, C('#4c7a32')); blob(.9, 3.4, .5, 1.4, C('#5a8a38')); blob(-.8, 4.6, -.4, 1.3, C('#3f6b2b'));
   const fir = new Geo();
   fir.box(0, 0, 0, .3, 1.4, .3, trunk);
   for (let i = 0; i < 4; i++) fir.pyramid(0, 1 + i * 1.05, 0, 1.9 - i * .36, 1.9, 7, C('#2c5233'), i);
   const geo = g => g.mesh(undefined).geometry;
-  return { bare: geo(bare), leaf: geo(leaf), fir: geo(fir) };
+  return { bare: geo(bare), leaf: geo(leaf), fir: geo(fir), pollard: geo(pollard) };
 }
