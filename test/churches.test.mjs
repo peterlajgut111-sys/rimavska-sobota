@@ -86,3 +86,9 @@ test('map walls that the tower already covers are left out, the nave walls stay'
   assert.ok(!inTower(cath, ...mid([-29.2, -14.1], [-31.9, -9.2])), 'front corner');
   assert.ok(!inTower(by('reformed'), ...mid([-57.5, 63], [-70.4, 73.6])), 'reformed side');
 });
+
+test('the Catholic side gables stand clear of the footprint walls behind them', () => {
+  // the mapped walls either side of the porch are 2.6 m and 2.8 m behind the front; cornices stick out 0.2 m
+  const c = CHURCHES.find(c => c.name === 'catholic');
+  assert.ok(c.panels.find(p => p.name === 'gable').d > -2.6 + .25);
+});
