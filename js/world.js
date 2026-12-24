@@ -2,6 +2,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { CHUNK, ck, chunkOf, centroid, inPoly, segDist, isDrivable } from './features.js';
 import { BOUNDS } from './data.js';
+import { photoSites, houseExtras } from './house.js';
+import { hangPhotos } from './photos.js';
 
 const C = h => new THREE.Color(h);
 const rnd = seed => { let s = (seed % 2147483646 + 2147483646) % 2147483646 + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
@@ -166,6 +168,12 @@ export class World {
       xmas: new THREE.MeshBasicMaterial({ vertexColors: true })
     };
     this.treeGeo = makeTreeGeos();
+    // houses on the square that wear a real photograph
+    this.sites = photoSites(town);
+    this.photoWay = new Map(this.sites.flatMap(s => s.buildings.map(b => [b.id, s])));
+    this.photos = new THREE.Group(); scene.add(this.photos);
+    this.credits = []; this.overcast = 0;
+    hangPhotos(this.photos, this.sites, town.terrain, c => this.credits.push(c)).catch(e => console.warn('photos:', e.message));
     this.static = new THREE.Group(); scene.add(this.static);
     this.buildStatic();
   }
@@ -173,6 +181,8 @@ export class World {
   setNight(f) {
     for (const k of ['house', 'historic', 'panel', 'plain']) this.mats[k].emissive.setScalar(f * .9);
     this.mats.lamp.color.setRGB(.25 + f * .75, .25 + f * .6, .25 + f * .2);
+    const day = (1 - f * .74) * (1 - this.overcast * .16);
+    for (const m of this.photos.children) m.material.color.setRGB(day, day, day * (1 + f * .12));
   }
   setSnow(v) {
     if (v === this.snow) return;
@@ -431,11 +441,12 @@ export class World {
   }
 
   building(b, walls, roofs, solid, pix, x0, z0) {
-    const c = classify(b);
+    const c = classify(b), site = this.photoWay.get(b.id), T = this.town.terrain;
+    if (site) Object.assign(c, { church: false, style: 'historic', h: site.spec.h, wall: C(site.spec.wall), roofCol: C(site.spec.roof), roof: 'hip' });
     if (c.church) return;
-    const T = this.town.terrain;
     let lo = 1e9, hi = -1e9;
     for (const [x, z] of b.p) { const y = T.surface(x, z); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    if (site) hi = site.hi;
     const base = lo - .2, top = hi + c.h;
     const wall = walls[c.style], n = b.p.length;
     const plinth = C('#8b857a');
@@ -455,6 +466,11 @@ export class World {
     if (!col) col = C(c.roof === 'flat' ? ['#6c6a67', '#7d7a74', '#55565a'][b.id % 3] : ROOFS[b.id % ROOFS.length]);
     if (this.snow) col = col.clone().lerp(C('#eef1f5'), .82);
 
+    if (site) {
+      roofs.cap(b.p, top - .04, col.clone().multiplyScalar(.8));
+      if (b === site.buildings[0]) houseExtras(site, solid, roofs, T, this.snow);
+      return;
+    }
     const o = c.roof === 'flat' ? null : obb(b.p);
     roofs.cap(b.p, top, c.roof === 'flat' ? col : c.wall);
     if (c.roof === 'flat') {
@@ -692,9 +708,9 @@ export class World {
         const a = b.p[i], c = b.p[(i + 1) % b.p.length];
         if (Math.hypot(c[0] - a[0], c[1] - a[1]) < 3.4) continue;
         const [d, x, z] = segDist(from[0], from[1], a, c);
-        if (d < bd) { bd = d; best = { x, z, a, c }; }
+        if (d < bd) { bd = d; best = { x, z, a, c, b }; }
       }
-      if (best) items.push({ name, ...best });
+      if (best && !this.photoWay.has(best.b.id)) items.push({ name, ...best });   // photos already show their signs
       if (items.length >= 20) break;
     }
     if (!items.length) return null;

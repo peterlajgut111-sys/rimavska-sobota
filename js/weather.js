@@ -99,6 +99,7 @@ export class Weather {
     this.hemi.intensity = 1.7 + day * (.8 + grey * .8);
     this.hemi.color.setHex(day < .4 ? 0x91a6da : 0xcfe0ff);
     this.night = 1 - day;
+    this.world.overcast = grey;
     this.world.setNight(Math.max(this.night, grey * .25 * (s.el < 8 ? 1 : 0)));
   }
 

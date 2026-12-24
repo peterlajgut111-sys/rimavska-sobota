@@ -59,6 +59,16 @@ async function boot() {
     $('loading').classList.add('gone');
     document.documentElement.requestFullscreen?.().catch(() => {});
   });
+  $('showPhotos').addEventListener('click', () => {
+    $('photoList').replaceChildren(...world.credits.map(c => {
+      const li = document.createElement('li'), a = document.createElement('a');
+      a.href = c.page; a.target = '_blank'; a.rel = 'noopener'; a.textContent = c.title;
+      li.append(a, ` — ${c.by}, ${c.license}`);
+      return li;
+    }));
+    $('photos').hidden = false;
+  });
+  $('closePhotos').addEventListener('click', () => { $('photos').hidden = true; });
   $('mute').addEventListener('click', () => { sound.on = !sound.on; $('mute').textContent = sound.on ? '🔊' : '🔇'; });
   addEventListener('pointerdown', () => sound.ctx && sound.ctx.resume());
 

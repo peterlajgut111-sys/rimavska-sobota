@@ -75,6 +75,12 @@
     #brake { right: calc(122px + var(--r)); width: 66px; height: 66px; } #gas { width: 90px; height: 90px; }
   }
 
+  #photos { position: fixed; inset: 0; z-index: 5; background: #101620; overflow-y: auto; touch-action: pan-y; padding: calc(10px + var(--t)) calc(14px + var(--r)) calc(14px + var(--b)) calc(14px + var(--l)); }
+  #photos div { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  #photos button { background: #26344a; border-radius: 10px; padding: 9px 13px; touch-action: manipulation; }
+  #photos p { color: #9fb0c9; font-size: 12px; margin: 8px 0; }
+  #photos li { list-style: none; padding: 7px 0; border-top: 1px solid #222d40; font-size: 13px; -webkit-user-select: text; user-select: text; }
+  #photos a { color: #ffd45a; }
   #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 20px; background: linear-gradient(#16233b, #0d1119); transition: opacity .4s; }
   #loading.gone { opacity: 0; pointer-events: none; }
   #loading h1 { font-size: clamp(26px, 7vw, 40px); letter-spacing: -.01em; }
@@ -110,8 +116,14 @@
 <div class="chip" id="toast" role="status"></div>
 
 <div id="mapwrap">
-  <div id="maphead"><b>Ťukni kamkoľvek a si tam</b><button id="callCar">🚗 Pristaviť auto</button><button id="closeMap">✕ Zavrieť</button></div>
+  <div id="maphead"><b>Ťukni kamkoľvek a si tam</b><button id="callCar">🚗 Pristaviť auto</button><button id="showPhotos">📷 Fotky</button><button id="closeMap">✕ Zavrieť</button></div>
   <div id="mapbody"><canvas id="bigmap"></canvas><div id="places"></div></div>
+</div>
+
+<div id="photos" hidden>
+  <div><b>Skutočné fotky domov z Wikimedia Commons</b><button id="closePhotos">✕ Zavrieť</button></div>
+  <p>Fotky sú narovnané a orezané na steny domov, zaparkované autá a stromy sú miestami premaľované. Upravené obrázky sú pod rovnakou licenciou ako originál.</p>
+  <ul id="photoList"></ul>
 </div>
 
 <div id="loading">
@@ -121,7 +133,7 @@
   <button id="play" hidden>Hrať</button>
   <button id="retry" hidden>Skúsiť znova</button>
   <div id="sources" style="font-size:12px;color:#9fb0c9"></div>
-  <div id="credits">Mapa © prispievatelia <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Ortofotomozaika SR © GKÚ Bratislava (CC BY 4.0) · Terén: <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> · Počasie: <a href="https://open-meteo.com/">Open-Meteo</a><br>Vymyslená hra. Postava primátora je karikatúra.</div>
+  <div id="credits">Mapa © prispievatelia <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Ortofotomozaika SR © GKÚ Bratislava (CC BY 4.0) · Terén: <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> · Počasie: <a href="https://open-meteo.com/">Open-Meteo</a> · Fotky domov: <a href="https://commons.wikimedia.org/">Wikimedia Commons</a> (autori: mapa → Fotky)<br>Vymyslená hra. Postava primátora je karikatúra.</div>
 </div>
 <script type="module" src="js/main.js"></script>
 </body>

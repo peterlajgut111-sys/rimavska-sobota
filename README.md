@@ -9,4 +9,8 @@ A made-up game; the mayor is a cartoon character.
 - Ortofotomozaika SR © GKÚ Bratislava (CC BY 4.0)
 - Terrain: Terrain Tiles on AWS (https://registry.opendata.aws/terrain-tiles/)
 - Weather: Open-Meteo.com
+- Photos of houses on Hlavné námestie: Wikimedia Commons, loaded by the player's browser.
+  Each author and licence is listed in the game (map → Fotky). The game straightens and crops
+  them to fit the walls and paints over some cars and trees; those adapted pictures keep the
+  licence of the original.
 - 3D library: three.js (MIT)
