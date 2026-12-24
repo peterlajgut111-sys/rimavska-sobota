@@ -119,7 +119,7 @@ export class Actors {
   }
   remove(model) {
     this.scene.remove(model);
-    model.traverse(o => { if (o.geometry && o.geometry.type !== 'ExtrudeGeometry' && o.geometry.type !== 'CylinderGeometry') o.geometry.dispose(); });
+    model.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
   }
 
   seat(v) {
@@ -272,6 +272,7 @@ export class Actors {
     if (bike) {
       v.model.rotation.z = v.steer * Math.min(1, Math.abs(v.v) / 8) * .25;
       this.p.phase += v.v * dt * 1.7;
+      v.model.cranks.rotation.x = this.p.phase;
       this.mayor.position.copy(v.model.position);
       this.mayor.rotation.copy(v.model.rotation);
       this.mayor.pose('bike', this.p.phase, v.v);
@@ -377,7 +378,7 @@ export class Actors {
       w.model.rotation.y = Math.atan2(dx * w.dir, dz * w.dir);
       w.model.pose('walk', w.phase, 1.3);
       if (Math.hypot(w.x - this.p.x, w.z - this.p.z) > 180) {
-        this.scene.remove(w.model); w.model.traverse(o => o.geometry && o.geometry.dispose()); this.walkers.splice(n, 1);
+        this.remove(w.model); this.walkers.splice(n, 1);
       }
     }
   }
