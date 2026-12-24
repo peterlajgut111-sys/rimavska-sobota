@@ -1,6 +1,6 @@
 // Builds the three measured churches: coloured solids first, the real photos laid over them.
 import * as THREE from '../vendor/three.module.min.js';
-import { CHURCHES, frame, local, uvOf, stageQuads, spireTris } from './churches.js';
+import { CHURCHES, frame, local, uvOf, stageQuads, spireTris, inTower } from './churches.js';
 import { findPhotos, loadImage, photoKey } from './photos.js';
 
 const C = h => new THREE.Color(h);
@@ -43,7 +43,7 @@ function sideWalls(c, b, walls, g, f, h) {
   const win = c.windows;
   for (let i = 0; i < b.p.length; i++) {
     const p = b.p[i], q = b.p[(i + 1) % b.p.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    if (L < .2) continue;
+    if (L < .2 || inTower(c, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2)) continue;
     const tx = (q[0] - p[0]) / L, tz = (q[1] - p[1]) / L, nx = -tz, nz = tx;
     const P = (s, y, out) => [p[0] + tx * s + nx * out, g + y, p[1] + tz * s + nz * out];
     const face = (s0, s1, y0, y1, out, col) => walls.quad(P(s0, y0, out), P(s1, y0, out), P(s1, y1, out), P(s0, y1, out), col);

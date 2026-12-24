@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHURCHES, frame, local, stageQuads, spireTris } from '../js/churches.js';
+import { CHURCHES, frame, local, stageQuads, spireTris, inTower } from '../js/churches.js';
 
 // real footprints from OpenStreetMap, in game metres
 const FOOT = {
@@ -75,4 +75,14 @@ test('spires reach the height seen in the photo and stay as narrow', () => {
 test('panel outlines stay inside their photo', () => {
   for (const c of CHURCHES) for (const p of c.panels) for (const [x, y] of p.outline)
     assert.ok(x >= 0 && x <= c.size[0] && y >= 0 && y <= c.size[1], `${c.name} ${x},${y}`);
+});
+
+test('map walls that the tower already covers are left out, the nave walls stay', () => {
+  const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  for (const c of CHURCHES) assert.ok(inTower(c, ...mid(c.a, c.b)), c.name + ': its own front edge');
+  const cath = by('catholic');
+  assert.ok(inTower(cath, ...mid([-30.4, -6.7], [-32.7, -5.3])), 'porch side wall');
+  assert.ok(!inTower(cath, ...mid([-20.7, .9], [1, -10.9])), 'long nave wall');
+  assert.ok(!inTower(cath, ...mid([-29.2, -14.1], [-31.9, -9.2])), 'front corner');
+  assert.ok(!inTower(by('reformed'), ...mid([-57.5, 63], [-70.4, 73.6])), 'reformed side');
 });

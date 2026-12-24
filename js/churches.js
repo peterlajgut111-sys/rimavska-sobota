@@ -95,6 +95,13 @@ export function local(c, p, [x, y]) {
 export const uvOf = (c, x, y) => [x / c.size[0], 1 - y / c.size[1]];
 const axisOf = c => -(c.stages[0].x1 - c.stages[0].x0) / c.sx / 2;
 
+// is this map position inside the tower? (its stages stand there instead of the plain walls)
+export function inTower(c, x, z) {
+  const f = frame(c), [mx, mz] = f.at(0, 0), w = (c.stages[0].x1 - c.stages[0].x0) / c.sx;
+  const u = (x - mx) * f.right[0] + (z - mz) * f.right[1], d = (x - mx) * f.out[0] + (z - mz) * f.out[1];
+  return Math.abs(u) < w / 2 + .8 && d > -w + .3 && d < 1.5;
+}
+
 // the walls of one tower stage as quads (bottom left, bottom right, top right, top left)
 export function stageQuads(c, s) {
   const n = s.sides || 4, W = (s.x1 - s.x0) / c.sx, r = W / 2, axis = axisOf(c);
