@@ -1,6 +1,6 @@
 // Loads the real photos from Wikimedia Commons and hangs them on the walls.
 import * as THREE from '../vendor/three.module.min.js';
-import { FACADES, planFace, paintShapes, toImage } from './facades.js';
+import { FACADES, planFace, paintShapes } from './facades.js';
 
 const API = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=';
 const MAX = 896;                       // longest side of a wall texture, to stay light on a phone
@@ -48,17 +48,10 @@ export function cutOut(img, mesh) {
   const sw = (x1 - x0) * img.width, sh = (y1 - y0) * img.height, k = Math.min(1, MAX / Math.max(sw, sh));
   const cv = document.createElement('canvas');
   cv.width = Math.max(2, Math.round(sw * k)); cv.height = Math.max(2, Math.round(sh * k));
-  const g = cv.getContext('2d', { willReadFrequently: !!mesh.part.sample });
+  const g = cv.getContext('2d');
   g.drawImage(img, x0 * img.width, y0 * img.height, sw, sh, 0, 0, cv.width, cv.height);
-  let sampled = '#999';
-  if (mesh.part.sample) {
-    const [fx, fy] = toImage(mesh.part, mesh.part.sample);
-    const d = g.getImageData(Math.round((fx - x0) / (x1 - x0) * cv.width) - 2, Math.round((fy - y0) / (y1 - y0) * cv.height) - 2, 5, 5).data;
-    const avg = o => { let t = 0; for (let i = o; i < d.length; i += 4) t += d[i]; return Math.round(t / 25); };
-    sampled = `rgb(${avg(0)},${avg(1)},${avg(2)})`;
-  }
   for (const shape of paintShapes(mesh)) {
-    g.fillStyle = shape.c === 'sample' ? sampled : shape.c;
+    g.fillStyle = shape.c;
     g.beginPath();
     shape.pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * cv.width, y * cv.height));
     g.closePath(); g.fill();
