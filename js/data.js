@@ -40,9 +40,9 @@ export async function cachePut(key, val) {
 
 /* ---------- map ---------- */
 const OVERPASS = [
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass-api.de/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+  'https://overpass.private.coffee/api/interpreter'
 ];
 
 function query() {
@@ -66,13 +66,22 @@ export async function loadOSM(status) {
   if (fresh) return cached.data;
 
   let lastError;
-  for (const url of OVERPASS) {
+  // the free map servers are often busy, so go round them three times
+  for (let attempt = 0; attempt < OVERPASS.length * 3; attempt++) {
+    const url = OVERPASS[attempt % OVERPASS.length];
+    if (attempt && attempt % OVERPASS.length === 0) {
+      status('Mapové servery sú vyťažené, skúšam znova…');
+      await new Promise(res => setTimeout(res, 5000 * attempt / OVERPASS.length));
+    }
+    let timer;
     try {
       status('Sťahujem mapu mesta…');
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 150000);
+      timer = setTimeout(() => ctl.abort(), 45000); // no answer at all: move on
       const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: query() }), signal: ctl.signal });
+      clearTimeout(timer);
       if (!r.ok) throw new Error('HTTP ' + r.status);
+      timer = setTimeout(() => ctl.abort(), 150000); // answering: allow a slow phone to finish
       const reader = r.body.getReader();
       const parts = []; let got = 0;
       for (;;) {
@@ -81,12 +90,12 @@ export async function loadOSM(status) {
         parts.push(value); got += value.length;
         status(`Sťahujem mapu mesta… ${(got / 1048576).toFixed(1)} MB`);
       }
-      clearTimeout(timer);
       const data = JSON.parse(await new Blob(parts).text());
       if (!data.elements || data.elements.length < 100) throw new Error('neúplná mapa');
       cachePut('osm-v1', { t: Date.now(), data });
       return data;
     } catch (e) { lastError = e; }
+    finally { clearTimeout(timer); }
   }
   if (cached) return cached.data;
   throw new Error('Mapu sa nepodarilo stiahnuť (' + (lastError && lastError.message) + ')');
