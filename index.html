@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sobota">
+<meta name="theme-color" content="#101620">
+<title>Sobota – primátorov simulátor</title>
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root { --t: env(safe-area-inset-top, 0px); --r: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #101620; color: #fff; font: 15px/1.3 -apple-system, system-ui, sans-serif; overscroll-behavior: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  button { font: inherit; color: #fff; border: 0; touch-action: none; cursor: pointer; }
+  .chip { background: rgba(12, 18, 28, .62); border-radius: 12px; padding: 6px 11px; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  #top { position: fixed; top: calc(8px + var(--t)); left: calc(10px + var(--l)); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; max-width: 56vw; }
+  #place b { display: block; font-size: 15px; }
+  #near { font-size: 12px; color: #ffd45a; }
+  #near:empty, #speed:empty { display: none; }
+  #wx { font-size: 13px; }
+  #speed { font: 700 22px/1.2 ui-monospace, Menlo, monospace; }
+  #corner { position: fixed; top: calc(8px + var(--t)); right: calc(10px + var(--r)); display: flex; gap: 8px; align-items: flex-start; }
+  #mini { width: 104px; height: 104px; border-radius: 50%; border: 2px solid rgba(255,255,255,.75); touch-action: none; }
+  #mute { width: 38px; height: 38px; border-radius: 50%; background: rgba(12,18,28,.62); }
+
+  .ctl { position: fixed; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: rgba(12,18,28,.55); border: 2px solid rgba(255,255,255,.55); }
+  .ctl b { font-size: 26px; line-height: 1; font-weight: 700; }
+  .ctl span { font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+  .ctl.down { background: rgba(255,212,90,.85); color: #111; transform: scale(.95); }
+  [hidden] { display: none !important; }
+
+  #stick { position: fixed; left: calc(86px + var(--l)); top: calc(100% - 92px - var(--b)); width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); background: rgba(12,18,28,.28); pointer-events: none; }
+  #stick.on { border-color: rgba(255,255,255,.8); }
+  #knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; transform: translate(-50%,-50%); border-radius: 50%; background: rgba(255,255,255,.8); }
+  #jump { right: calc(26px + var(--r)); bottom: calc(26px + var(--b)); width: 72px; height: 72px; }
+  #action { right: calc(112px + var(--r)); bottom: calc(62px + var(--b)); width: 92px; height: 92px; background: rgba(30,120,70,.88); border-color: #fff; }
+  #action span { text-align: center; padding: 0 4px; }
+
+  #gas { right: calc(22px + var(--r)); bottom: calc(26px + var(--b)); width: 96px; height: 96px; background: rgba(30,120,70,.7); }
+  #brake { right: calc(128px + var(--r)); bottom: calc(18px + var(--b)); width: 76px; height: 76px; background: rgba(150,40,35,.7); }
+  #left { left: calc(18px + var(--l)); bottom: calc(26px + var(--b)); width: 82px; height: 82px; }
+  #right { left: calc(112px + var(--l)); bottom: calc(26px + var(--b)); width: 82px; height: 82px; }
+  #hand { right: calc(40px + var(--r)); bottom: calc(136px + var(--b)); width: 58px; height: 58px; }
+  #horn { left: calc(30px + var(--l)); bottom: calc(122px + var(--b)); width: 58px; height: 58px; }
+  #gas.down, #brake.down { background: rgba(255,212,90,.9); }
+  #gas, #brake, #left, #right, #hand, #horn { display: none; }
+  body.driving #gas, body.driving #brake, body.driving #left, body.driving #right, body.driving #hand, body.driving #horn { display: flex; }
+  body.driving #stick, body.driving #jump { display: none; }
+  body.driving #action { right: calc(var(--r) + 130px); bottom: calc(118px + var(--b)); width: 72px; height: 72px; background: rgba(12,18,28,.7); }
+
+  #toast { position: fixed; left: 50%; top: 38%; transform: translate(-50%, 8px); opacity: 0; transition: .25s; pointer-events: none; text-align: center; max-width: 80vw; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  #mapwrap { position: fixed; inset: 0; background: #101620; display: none; flex-direction: column; padding: var(--t) var(--r) var(--b) var(--l); }
+  #mapwrap.open { display: flex; }
+  #maphead { display: flex; gap: 8px; align-items: center; padding: 8px 10px; }
+  #maphead b { flex: 1; }
+  #maphead button, #places button { background: #26344a; border-radius: 10px; padding: 9px 13px; touch-action: manipulation; }
+  #mapbody { flex: 1; min-height: 0; display: flex; }
+  #bigmap { flex: 1; min-width: 0; height: 100%; touch-action: none; }
+  #places { width: 190px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; touch-action: pan-y; }
+  #places button { text-align: left; font-size: 13px; flex: none; touch-action: pan-y; }
+  @media (orientation: portrait) {
+    #mapbody { flex-direction: column; }
+    #places { width: 100%; height: 34%; padding-top: 8px; }
+    #bigmap { width: 100%; }
+    #action { right: calc(20px + var(--r)); bottom: calc(112px + var(--b)); }
+    body.driving #action { right: calc(130px + var(--r)); bottom: calc(132px + var(--b)); }
+    #left { width: 70px; height: 70px; } #right { left: calc(94px + var(--l)); width: 70px; height: 70px; }
+    #brake { right: calc(122px + var(--r)); width: 66px; height: 66px; } #gas { width: 90px; height: 90px; }
+  }
+
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 20px; background: linear-gradient(#16233b, #0d1119); transition: opacity .4s; }
+  #loading.gone { opacity: 0; pointer-events: none; }
+  #loading h1 { font-size: clamp(26px, 7vw, 40px); letter-spacing: -.01em; }
+  #loading p { color: #b9c5d9; max-width: 34em; font-size: 14px; }
+  #status { color: #ffd45a; font-weight: 600; }
+  #play, #retry { background: #1e7846; border-radius: 14px; padding: 13px 44px; font-size: 19px; font-weight: 700; touch-action: manipulation; }
+  #credits { font-size: 11px; color: #7f8ca3; }
+  #loading a { color: inherit; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="top">
+  <div class="chip" id="place"><b id="street">Rimavská Sobota</b><div id="near"></div></div>
+  <div class="chip" id="wx">Načítavam počasie…</div>
+  <div class="chip" id="speed"></div>
+</div>
+<div id="corner">
+  <button id="mute" aria-label="Zvuk">🔊</button>
+  <canvas id="mini" width="208" height="208" aria-label="Mapa"></canvas>
+</div>
+
+<div id="stick"><div id="knob"></div></div>
+<button class="ctl" id="jump"><b>⤒</b><span>Skok</span></button>
+<button class="ctl" id="action" hidden><b></b><span></span></button>
+<button class="ctl" id="left" aria-label="Doľava"><b>◀</b></button>
+<button class="ctl" id="right" aria-label="Doprava"><b>▶</b></button>
+<button class="ctl" id="gas"><b>▲</b><span>Plyn</span></button>
+<button class="ctl" id="brake"><b>▼</b><span>Brzda</span></button>
+<button class="ctl" id="hand"><b>Ⓟ</b><span>Ručná</span></button>
+<button class="ctl" id="horn"><b>📯</b><span>Klaksón</span></button>
+<div class="chip" id="toast" role="status"></div>
+
+<div id="mapwrap">
+  <div id="maphead"><b>Ťukni kamkoľvek a si tam</b><button id="callCar">🚗 Pristaviť auto</button><button id="closeMap">✕ Zavrieť</button></div>
+  <div id="mapbody"><canvas id="bigmap"></canvas><div id="places"></div></div>
+</div>
+
+<div id="loading">
+  <h1>Rimavská Sobota</h1>
+  <p>Choď pešo, sadni na bicykel alebo si „požičaj“ auto. Ľavým palcom chodíš, pravým sa obzeráš. Ťukni na mapku vpravo hore a presunieš sa kamkoľvek. Najlepšie na šírku.</p>
+  <div id="status">Štartujem…</div>
+  <button id="play" hidden>Hrať</button>
+  <button id="retry" hidden>Skúsiť znova</button>
+  <div id="sources" style="font-size:12px;color:#9fb0c9"></div>
+  <div id="credits">Mapa © prispievatelia <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Ortofotomozaika SR © GKÚ Bratislava (CC BY 4.0) · Terén: <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> · Počasie: <a href="https://open-meteo.com/">Open-Meteo</a><br>Vymyslená hra. Postava primátora je karikatúra.</div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
