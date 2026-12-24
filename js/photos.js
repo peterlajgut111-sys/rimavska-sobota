@@ -72,6 +72,7 @@ export async function hangPhotos(group, sites, terrain, onCredit) {
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     // the photos carry their own sunlight and shadows, so they are not lit a second time
     const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    mat.color = group.userData.tint;           // shared, so night falls on late photos too
     materials.push(mat);
     const [ax, az] = face.a, [bx, bz] = face.b, L = Math.hypot(bx - ax, bz - az);
     const nx = -(bz - az) / L, nz = (bx - ax) / L, off = site.offset.get(face);
