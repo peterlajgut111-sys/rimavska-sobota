@@ -6,6 +6,7 @@ import { Actors } from './actors.js';
 import { Weather } from './weather.js';
 import { Input, Sound, ui } from './input.js';
 import { MapView } from './map.js';
+import { setupPhotoMode } from './photomode.js';
 
 const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = t; };
@@ -69,6 +70,7 @@ async function boot() {
     $('photos').hidden = false;
   });
   $('closePhotos').addEventListener('click', () => { $('photos').hidden = true; });
+  setupPhotoMode(renderer, scene, camera, ui);
   $('mute').addEventListener('click', () => { sound.on = !sound.on; $('mute').textContent = sound.on ? '🔊' : '🔇'; });
   addEventListener('pointerdown', () => sound.ctx && sound.ctx.resume());
 

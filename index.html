@@ -26,7 +26,10 @@
   #speed { font: 700 22px/1.2 ui-monospace, Menlo, monospace; }
   #corner { position: fixed; top: calc(8px + var(--t)); right: calc(10px + var(--r)); display: flex; gap: 8px; align-items: flex-start; }
   #mini { width: 104px; height: 104px; border-radius: 50%; border: 2px solid rgba(255,255,255,.75); touch-action: none; }
-  #mute { width: 38px; height: 38px; border-radius: 50%; background: rgba(12,18,28,.62); }
+  #mute, #photoBtn { width: 38px; height: 38px; border-radius: 50%; background: rgba(12,18,28,.62); }
+  #photobar { position: fixed; left: 50%; bottom: calc(14px + var(--b)); transform: translateX(-50%); display: flex; gap: 10px; }
+  #photobar button { background: rgba(12,18,28,.72); border-radius: 14px; padding: 11px 18px; font-weight: 700; white-space: nowrap; touch-action: manipulation; }
+  body.photo #top, body.photo #corner, body.photo .ctl, body.photo #stick { display: none !important; }
 
   .ctl { position: fixed; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: rgba(12,18,28,.55); border: 2px solid rgba(255,255,255,.55); }
   .ctl b { font-size: 26px; line-height: 1; font-weight: 700; }
@@ -100,6 +103,7 @@
   <div class="chip" id="speed"></div>
 </div>
 <div id="corner">
+  <button id="photoBtn" aria-label="Fotorežim">📸</button>
   <button id="mute" aria-label="Zvuk">🔊</button>
   <canvas id="mini" width="208" height="208" aria-label="Mapa"></canvas>
 </div>
@@ -114,6 +118,7 @@
 <button class="ctl" id="hand"><b>Ⓟ</b><span>Ručná</span></button>
 <button class="ctl" id="horn"><b>📯</b><span>Klaksón</span></button>
 <div class="chip" id="toast" role="status"></div>
+<div id="photobar" hidden><button id="photoSave">💾 Uložiť fotku</button><button id="photoBack">✕ Späť</button></div>
 
 <div id="mapwrap">
   <div id="maphead"><b>Ťukni kamkoľvek a si tam</b><button id="callCar">🚗 Pristaviť auto</button><button id="showPhotos">📷 Fotky</button><button id="closeMap">✕ Zavrieť</button></div>
